@@ -43,6 +43,14 @@ draw_history = []
 def now_msk():
     return datetime.now(MSK)
 
+def is_cl(member):
+    if not member or not member.roles:
+        return False
+    for role in member.roles:
+        if "cl" in role.name.lower():
+            return True
+    return False
+
 def save_state():
     data = {
         "registered_players": list(registered_players),
@@ -132,7 +140,6 @@ def start_new_draw():
     print(f"Started new draw #{current_draw_number}")
 
 async def finish_pending_draw_if_needed():
-    """On startup, finish any previous draw whose end time has already passed."""
     if event_end_time and not draw_done and now_msk() >= event_end_time:
         print("Finishing pending draw from previous run")
         await run_draw()
@@ -301,19 +308,21 @@ async def run_draw():
         if member:
             present.append(member)
 
+    eligible = [m for m in present if not is_cl(m)]
+
     start, end = get_times()
 
-    if len(present) < MIN_PLAYERS:
+    if len(eligible) < MIN_PLAYERS:
         result = (
             f"**Draw #{current_draw_number}** ended.\n"
             f"Start: {start} | End: {end}\n"
             f"Registered: {len(registered_players)} | Present in voice: {len(present)}\n"
-            f"Only {len(present)} registered players were in voice (minimum required: {MIN_PLAYERS}). No winners posted."
+            f"Only {len(eligible)} eligible players were in voice (minimum required: {MIN_PLAYERS}). No winners posted."
         )
         winners_list = []
     else:
-        winners_count = max(1, len(present) // 3)
-        winners = random.sample(present, min(winners_count, len(present)))
+        winners_count = max(1, len(eligible) // 3)
+        winners = random.sample(eligible, min(winners_count, len(eligible)))
         mentions = " ".join(w.mention for w in winners)
         winners_list = [w.display_name for w in winners]
         result = (
